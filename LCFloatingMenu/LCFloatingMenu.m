@@ -1335,6 +1335,20 @@ static NSInteger FMCurrentAppScenePreset(void) {
     return [v isKindOfClass:NSNumber.class] ? [v integerValue] : 0;
 }
 
+// 抖音自己管理横屏全屏（点全屏按钮程序化旋转），插件的旋转 Hook 会劫持它：
+// supportedInterfaceOrientations 被改写、preferred 被钉回竖屏，导致点全屏不转、
+// 竖屏上下黑边（2026-12-18 tuan 真机确认：关插件即正常）。对抖音整体放行旋转。
+static BOOL FMIsDouyinGuest(void) {
+    static NSInteger cached = -1;
+    if(cached >= 0) return cached == 1;
+    NSString *gid = GuestID() ?: @"";
+    NSString *bid = NSBundle.mainBundle.bundleIdentifier ?: @"";
+    BOOL hit = [gid rangeOfString:@"aweme" options:NSCaseInsensitiveSearch].location != NSNotFound
+        || [bid rangeOfString:@"aweme" options:NSCaseInsensitiveSearch].location != NSNotFound;
+    cached = hit ? 1 : 0;
+    return hit;
+}
+
 static BOOL FMShouldHideOrbInLandscape(void) {
     if (BoolPref(@"hideOrbLandscape", NO)) return YES;
     return FMCurrentAppScenePreset() == 1; // 游戏防误触场景自动在横屏隐藏微珠
@@ -1398,15 +1412,19 @@ static UIInterfaceOrientationMask FMCurrentSupportedOrientations(UIViewControlle
 
 @implementation UIViewController (FMOrientationUnlock)
 - (UIInterfaceOrientationMask)fm_supportedInterfaceOrientations {
+    if(FMIsDouyinGuest()) return [self fm_supportedInterfaceOrientations];
     return FMCurrentSupportedOrientations(self);
 }
 - (UIInterfaceOrientationMask)fm___supportedInterfaceOrientations {
+    if(FMIsDouyinGuest()) return [self fm___supportedInterfaceOrientations];
     return FMCurrentSupportedOrientations(self);
 }
 - (UIInterfaceOrientationMask)fm__supportedInterfaceOrientations {
+    if(FMIsDouyinGuest()) return [self fm__supportedInterfaceOrientations];
     return FMCurrentSupportedOrientations(self);
 }
 - (UIInterfaceOrientation)fm_preferredInterfaceOrientationForPresentation {
+    if(FMIsDouyinGuest()) return [self fm_preferredInterfaceOrientationForPresentation];
     if(BoolPref(@"unlockOrientation", YES)) {
         UIDeviceOrientation dev = UIDevice.currentDevice.orientation;
         if(dev == UIDeviceOrientationLandscapeLeft) {
@@ -1420,12 +1438,14 @@ static UIInterfaceOrientationMask FMCurrentSupportedOrientations(UIViewControlle
     return [self fm_preferredInterfaceOrientationForPresentation];
 }
 - (BOOL)fm_shouldAutorotate {
+    if(FMIsDouyinGuest()) return [self fm_shouldAutorotate];
     if(BoolPref(@"unlockOrientation", YES)) {
         return YES;
     }
     return [self fm_shouldAutorotate];
 }
 - (BOOL)fm_shouldAutorotateToInterfaceOrientation:(NSInteger)orientation {
+    if(FMIsDouyinGuest()) return [self fm_shouldAutorotateToInterfaceOrientation:orientation];
     if(BoolPref(@"unlockOrientation", YES)) {
         if(orientation == UIInterfaceOrientationPortrait || orientation == UIInterfaceOrientationLandscapeRight) {
             return YES;
@@ -1439,6 +1459,7 @@ static UIInterfaceOrientationMask FMCurrentSupportedOrientations(UIViewControlle
 }
 - (void)fm_viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
     [self fm_viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    if(FMIsDouyinGuest()) return;
     if(BoolPref(@"unlockOrientation", YES)) {
         if(coordinator) {
             [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
@@ -1454,7 +1475,7 @@ static UIInterfaceOrientationMask FMCurrentSupportedOrientations(UIViewControlle
 @end
 
 static UIInterfaceOrientationMask FMHooked_appDelegate_supportedInterfaceOrientations(id self, SEL _cmd, UIApplication *application, UIWindow *window) {
-    if(BoolPref(@"unlockOrientation", YES)) {
+    if(!FMIsDouyinGuest() && BoolPref(@"unlockOrientation", YES)) {
         return FMCurrentSupportedOrientations(nil);
     }
     SEL origSel = NSSelectorFromString(@"fm_orig_supportedInterfaceOrientationsForWindow:");
@@ -1490,6 +1511,7 @@ static void FMHookAppDelegate(id<UIApplicationDelegate> delegate) {
     [self fm_setDelegate:delegate];
 }
 - (UIInterfaceOrientationMask)fm_supportedInterfaceOrientationsForWindow:(UIWindow *)window {
+    if(FMIsDouyinGuest()) return [self fm_supportedInterfaceOrientationsForWindow:window];
     if(BoolPref(@"unlockOrientation", YES)) {
         return FMCurrentSupportedOrientations(nil);
     }
@@ -1498,6 +1520,7 @@ static void FMHookAppDelegate(id<UIApplicationDelegate> delegate) {
 @end
 
 static void FMEnsureWindowOrientationLayout(void) {
+    if(FMIsDouyinGuest()) return;
     if(!BoolPref(@"unlockOrientation", YES)) return;
     static BOOL isEnsuring = NO;
     if(isEnsuring) return;
@@ -1584,6 +1607,7 @@ static void FMEnsureWindowOrientationLayout(void) {
 @implementation UIWindow (FMOrientationLayout)
 - (void)fm_layoutSubviews {
     [self fm_layoutSubviews];
+    if(FMIsDouyinGuest()) return;
     if(!BoolPref(@"unlockOrientation", YES) || self.windowLevel >= UIWindowLevelAlert) return;
     if([self isKindOfClass:NSClassFromString(@"LCOrbitOverlayWindow")]) return;
     
