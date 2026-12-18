@@ -98,6 +98,40 @@ static Class HostClass(NSString *name) {
 }
 static BOOL Fullscreen(void) { return [LCOrbitMultitask isManagingWindows]; }
 static UIViewController *SceneController(UIViewController *window) { return [(id)window appSceneVC]; }
+// 抖音在多任务虚拟窗口里点全屏会程序化请求横屏，但插件的几何管理把 Guest
+// 方向强制跟随宿主场景（竖屏），请求被覆盖、转不过去（2026-12-18 真机确认）。
+// 对抖音：记录 Guest 请求的方向，请求宿主场景转到同一方向，且在宿主转过去
+// 之前不覆盖 Guest 的 settings。
+static char AwemeRequestedOrientationKey;
+static BOOL IsAwemeWindow(UIViewController *window) {
+    NSString *bundle=[(id)SceneController(window) bundleId] ?: @"";
+    return [bundle rangeOfString:@"aweme" options:NSCaseInsensitiveSearch].location != NSNotFound;
+}
+static UIInterfaceOrientation AwemeRequestedOrientation(UIViewController *window) {
+    return (UIInterfaceOrientation)[objc_getAssociatedObject(window,&AwemeRequestedOrientationKey) integerValue];
+}
+static BOOL AwemeOrientationPending(UIViewController *window) {
+    if(!IsAwemeWindow(window)) return NO;
+    UIInterfaceOrientation want=AwemeRequestedOrientation(window);
+    if(want<UIInterfaceOrientationPortrait || want>UIInterfaceOrientationLandscapeRight) return NO;
+    UIWindow *host=window.view.window ?: window.parentViewController.view.window;
+    return host && host.windowScene.interfaceOrientation!=want;
+}
+static void AwemeNoteRequestedOrientation(UIViewController *window,id settings) {
+    if(!IsAwemeWindow(window) || ![settings respondsToSelector:@selector(interfaceOrientation)]) return;
+    UIInterfaceOrientation want=[settings interfaceOrientation];
+    if(want<UIInterfaceOrientationPortrait || want>UIInterfaceOrientationLandscapeRight) return;
+    objc_setAssociatedObject(window,&AwemeRequestedOrientationKey,@(want),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIWindow *host=window.view.window ?: window.parentViewController.view.window;
+    UIWindowScene *scene=host.windowScene;
+    if(!scene || scene.interfaceOrientation==want) return;
+    if(@available(iOS 16.0,*)) {
+        UIInterfaceOrientationMask mask=(UIInterfaceOrientationMask)(1<<want);
+        UIWindowSceneGeometryPreferencesIOS *prefs=
+            [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];
+        [scene requestGeometryUpdateWithPreferences:prefs errorHandler:nil];
+    }
+}
 // PiP and the task overview temporarily own the live Guest surface. Do not
 // change its decorated window or scene geometry until the owner restores it.
 static BOOL OrbitPiPProtectedWindow(UIViewController *window) {
@@ -459,6 +493,7 @@ static void ApplyGeometry(UIViewController *window,id settings,CGRect frame,UIIn
     if([settings respondsToSelector:@selector(setSafeAreaEdgeInsets:)]) [settings setSafeAreaEdgeInsets:insets];
 }
 static void ConfigureSafeArea(UIViewController *window,id settings) {
+    if(AwemeOrientationPending(window)) return;
     CGRect frame;UIInterfaceOrientation orientation;UIEdgeInsets insets;
     if(FullscreenGeometry(window,&frame,&orientation,&insets)) ApplyGeometry(window,settings,frame,orientation,insets);
 }
@@ -551,7 +586,8 @@ static void UpdateScene(UIViewController *window,id baseSettings) {
             [settings setDeviceOrientation:UIDevice.currentDevice.orientation];
         }
         [settings setForeground:YES];
-        ApplyGeometry(strongWindow,settings,frame,orientation,insets);
+        if(!AwemeOrientationPending(strongWindow))
+            ApplyGeometry(strongWindow,settings,frame,orientation,insets);
     }];
 }
 // A one-way, per-App experiment: only resend after the resolved host geometry
@@ -597,6 +633,8 @@ static void SceneSettings(id scene,SEL selector,void (^block)(id)) {
     // Preserve the caller even while UIKit is changing/attaching the window.
     ((void(*)(id,SEL,id))OriginalSceneSettings)(scene,selector,^(id settings) {
         if(block) block(settings);
+        AwemeNoteRequestedOrientation(window,settings);
+        if(AwemeOrientationPending(window)) return;
         CGRect frame;UIInterfaceOrientation orientation;UIEdgeInsets insets;
         if(FullscreenGeometry(window,&frame,&orientation,&insets))
             ApplyGeometry(window,settings,frame,orientation,insets);
