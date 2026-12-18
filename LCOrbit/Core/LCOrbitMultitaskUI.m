@@ -1171,3 +1171,5 @@ static void PiPStarting(id manager,SEL selector,id controller) {
     }
 }
 @end
+
+// Douyin multitask orientation fix (build trigger)
