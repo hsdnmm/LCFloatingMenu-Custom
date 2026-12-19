@@ -171,6 +171,10 @@ static NSString *NSStringFromUIEdgeInsets(UIEdgeInsets insets) {
 + (instancetype)currentDevice { return [self new]; }
 @end
 @compatibility_alias UIDevice OrbitDevice;
+typedef NSInteger UIDeviceOrientation;
+enum { UIDeviceOrientationUnknown=0, UIDeviceOrientationPortrait=1,
+    UIDeviceOrientationPortraitUpsideDown=2, UIDeviceOrientationLandscapeLeft=3,
+    UIDeviceOrientationLandscapeRight=4 };
 static char ViewportReadyKey,UIKitSyncSignatureKey,UIKitSyncPendingKey;
 static NSMutableDictionary *LayoutPreferences;
 @interface LCOrbitLog : NSObject

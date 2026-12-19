@@ -118,8 +118,26 @@ static BOOL AwemeOrientationPending(UIViewController *window) {
     return host && host.windowScene.interfaceOrientation!=want;
 }
 static void AwemeNoteRequestedOrientation(UIViewController *window,id settings) {
-    if(!IsAwemeWindow(window) || ![settings respondsToSelector:@selector(interfaceOrientation)]) return;
-    UIInterfaceOrientation want=[settings interfaceOrientation];
+    if(!IsAwemeWindow(window)) return;
+    UIInterfaceOrientation want=UIInterfaceOrientationUnknown;
+    if([settings respondsToSelector:@selector(interfaceOrientation)])
+        want=[settings interfaceOrientation];
+    // 修改版 LC 里 Guest 请求横屏可能只表现为 frame 宽高互换或
+    // deviceOrientation 变化，interfaceOrientation 不变（2026-12-19 真机：
+    // 物理横屏正常、点全屏不转）。三种信号都认。
+    if(want<UIInterfaceOrientationPortrait || want>UIInterfaceOrientationLandscapeRight) {
+        if([settings respondsToSelector:@selector(frame)]) {
+            CGRect f=[settings frame];
+            if(f.size.width>f.size.height) want=UIInterfaceOrientationLandscapeRight;
+        }
+    }
+    if(want<UIInterfaceOrientationPortrait || want>UIInterfaceOrientationLandscapeRight) {
+        if([settings respondsToSelector:@selector(deviceOrientation)]) {
+            UIDeviceOrientation d=[settings deviceOrientation];
+            if(d==UIDeviceOrientationLandscapeLeft) want=UIInterfaceOrientationLandscapeRight;
+            else if(d==UIDeviceOrientationLandscapeRight) want=UIInterfaceOrientationLandscapeLeft;
+        }
+    }
     if(want<UIInterfaceOrientationPortrait || want>UIInterfaceOrientationLandscapeRight) return;
     objc_setAssociatedObject(window,&AwemeRequestedOrientationKey,@(want),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     UIWindow *host=window.view.window ?: window.parentViewController.view.window;
@@ -656,9 +674,11 @@ static void FinalSceneSettings(id remote,SEL selector,void (^block)(id,id)) {
     // without forcing a recursive UIKit layout inside the remote transaction.
     ((void(*)(id,SEL,id))OriginalFinalSettings)(remote,selector,^(id settings,id context) {
         if(block) block(settings,context);
+        AwemeNoteRequestedOrientation(window,settings);
         RecordGeometry(@"native-final",window,settings);
         CGRect frame;UIInterfaceOrientation orientation;UIEdgeInsets insets;
-        if(FullscreenGeometry(window,&frame,&orientation,&insets))
+        if(!AwemeOrientationPending(window) &&
+           FullscreenGeometry(window,&frame,&orientation,&insets))
             ApplyGeometry(window,settings,frame,orientation,insets);
         RecordGeometry(@"plugin-final",window,settings);
     });
@@ -1173,3 +1193,4 @@ static void PiPStarting(id manager,SEL selector,id controller) {
 @end
 
 // Douyin multitask orientation fix (build trigger)
+// rebuild 2
