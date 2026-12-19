@@ -1388,6 +1388,10 @@ static BOOL FMShouldEnforceScreenAwake(void) {
 static void FMEnsureWindowOrientationLayout(void);
 
 static UIInterfaceOrientationMask FMCurrentSupportedOrientations(UIViewController *vc) {
+    // 强制横屏开关开着且当前 Guest 是抖音时，只允许右横屏，
+    // 每次打开抖音自动转，不用重复拨开关。
+    if(BoolPref(@"forceLandscape", NO) && FMIsDouyinGuest())
+        return UIInterfaceOrientationMaskLandscapeRight;
     BOOL unlock = BoolPref(@"unlockOrientation", YES) || (FMCurrentAppScenePreset() == 2);
     if(!unlock) {
         return UIInterfaceOrientationMaskPortrait;
@@ -1412,15 +1416,15 @@ static UIInterfaceOrientationMask FMCurrentSupportedOrientations(UIViewControlle
 
 @implementation UIViewController (FMOrientationUnlock)
 - (UIInterfaceOrientationMask)fm_supportedInterfaceOrientations {
-    if(FMIsDouyinGuest()) return [self fm_supportedInterfaceOrientations];
+    if(FMIsDouyinGuest() && !BoolPref(@"forceLandscape", NO)) return [self fm_supportedInterfaceOrientations];
     return FMCurrentSupportedOrientations(self);
 }
 - (UIInterfaceOrientationMask)fm___supportedInterfaceOrientations {
-    if(FMIsDouyinGuest()) return [self fm___supportedInterfaceOrientations];
+    if(FMIsDouyinGuest() && !BoolPref(@"forceLandscape", NO)) return [self fm___supportedInterfaceOrientations];
     return FMCurrentSupportedOrientations(self);
 }
 - (UIInterfaceOrientationMask)fm__supportedInterfaceOrientations {
-    if(FMIsDouyinGuest()) return [self fm__supportedInterfaceOrientations];
+    if(FMIsDouyinGuest() && !BoolPref(@"forceLandscape", NO)) return [self fm__supportedInterfaceOrientations];
     return FMCurrentSupportedOrientations(self);
 }
 - (UIInterfaceOrientation)fm_preferredInterfaceOrientationForPresentation {
