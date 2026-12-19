@@ -5498,8 +5498,8 @@ static void FMDrawAppIcon(UIView *box,NSDictionary *app,CGFloat size,BOOL curren
         UIView *sw1=[self switchRowWithTitle:@"左横屏自适应" key:@"unlockOrientation" defaultValue:YES tag:22];
         UIView *sw2=[self switchRowWithTitle:@"锁定禁右横屏" key:@"lockBanRightLandscape" defaultValue:YES tag:24];
         UIView *sw3=[self switchRowWithTitle:@"保持屏幕常亮" key:@"keepScreenAwake" defaultValue:NO tag:23];
-        UIView *sw4=[self switchRowWithTitle:@"强制横屏（多任务抖音全屏）" key:@"forceLandscape" defaultValue:NO tag:40];
-        UIView *rotCard=FMCreateGroupedCard(@[sw1,sw2,sw3,sw4],16);
+        UIView *swForceLand=[self switchRowWithTitle:@"强制横屏（多任务抖音全屏）" key:@"forceLandscape" defaultValue:NO tag:40];
+        UIView *rotCard=FMCreateGroupedCard(@[sw1,sw2,sw3,swForceLand],16);
         if(rotCard) [s addArrangedSubview:rotCard];
         [self note:@"LiveContainer 右横屏有 BUG，默认禁止向右横屏，按需启用。" in:s];
         [self spacer:s size:14];
@@ -6699,8 +6699,8 @@ static UIImage *FMCreateWinterSnowImage(FMSnowflakeStyle style) {
     if(sw.tag==40) {
         // 多任务虚拟窗口里 Guest 点全屏不发方向请求（修改版 LC 实测），
         // 手动开关直接请求宿主场景旋转。
-        UIWindow *win=self.view.window;
-        if(!win) for(UIWindowScene *sc in UIApplication.sharedApplication.connectedScenes)
+        UIWindow *win=nil;
+        for(UIWindowScene *sc in UIApplication.sharedApplication.connectedScenes)
             if([sc isKindOfClass:UIWindowScene.class]) { win=sc.windows.firstObject; if(win) break; }
         UIWindowScene *scene=win.windowScene;
         if(scene && @available(iOS 16.0,*)) {
