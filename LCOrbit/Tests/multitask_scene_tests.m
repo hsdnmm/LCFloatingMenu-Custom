@@ -9,6 +9,14 @@ typedef NSInteger UIInterfaceOrientation;
 enum { UIInterfaceOrientationUnknown=0, UIInterfaceOrientationPortrait=1,
     UIInterfaceOrientationPortraitUpsideDown=2,UIInterfaceOrientationLandscapeLeft=3,UIInterfaceOrientationLandscapeRight=4 };
 static BOOL UIInterfaceOrientationIsLandscape(NSInteger value) { return value==3 || value==4; }
+typedef NSUInteger UIInterfaceOrientationMask;
+static char AwemeRequestedOrientationKey;
+@interface UIWindowSceneGeometryPreferencesIOS : NSObject
+- (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)orientations;
+@end
+@implementation UIWindowSceneGeometryPreferencesIOS
+- (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)orientations { (void)orientations; return [super init]; }
+@end
 typedef struct { CGFloat top,left,bottom,right; } UIEdgeInsets;
 static UIEdgeInsets UIEdgeInsetsMake(CGFloat top,CGFloat left,CGFloat bottom,CGFloat right) { return (UIEdgeInsets){top,left,bottom,right}; }
 static NSString *NSStringFromCGRect(CGRect frame) {
@@ -29,8 +37,10 @@ static NSString *NSStringFromUIEdgeInsets(UIEdgeInsets insets) {
 @property UIInterfaceOrientation interfaceOrientation;
 @property(nonatomic,strong) OrbitStatusBarManager *statusBarManager;
 @property(readonly) id coordinateSpace;
+- (void)requestGeometryUpdateWithPreferences:(id)preferences errorHandler:(id)errorHandler;
 @end
 @implementation OrbitHostScene
+- (void)requestGeometryUpdateWithPreferences:(id)preferences errorHandler:(id)errorHandler { (void)preferences; (void)errorHandler; }
 - (id)coordinateSpace { return self; }
 @end
 @compatibility_alias UIWindowScene OrbitHostScene;
