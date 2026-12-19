@@ -105,7 +105,8 @@ static UIViewController *SceneController(UIViewController *window) { return [(id
 static char AwemeRequestedOrientationKey;
 static BOOL IsAwemeWindow(UIViewController *window) {
     NSString *bundle=[(id)SceneController(window) bundleId] ?: @"";
-    return [bundle rangeOfString:@"aweme" options:NSCaseInsensitiveSearch].location != NSNotFound;
+    NSString *b=[bundle lowercaseString];
+    return [b containsString:@"aweme"] || [b containsString:@"douyin"] || [b containsString:@"ss.iphone"];
 }
 static UIInterfaceOrientation AwemeRequestedOrientation(UIViewController *window) {
     return (UIInterfaceOrientation)[objc_getAssociatedObject(window,&AwemeRequestedOrientationKey) integerValue];
@@ -510,8 +511,19 @@ static void ApplyGeometry(UIViewController *window,id settings,CGRect frame,UIIn
     [settings setSafeAreaInsetsPortrait:PortraitInsets(insets,orientation)];
     if([settings respondsToSelector:@selector(setSafeAreaEdgeInsets:)]) [settings setSafeAreaEdgeInsets:insets];
 }
+static BOOL AwemeApplyPendingGeometry(UIViewController *window,id settings) {
+    if(!AwemeOrientationPending(window)) return NO;
+    CGRect frame;UIInterfaceOrientation orientation;UIEdgeInsets insets;
+    if(!FullscreenGeometry(window,&frame,&orientation,&insets)) return NO;
+    UIInterfaceOrientation want=AwemeRequestedOrientation(window);
+    CGRect f=frame;
+    if(UIInterfaceOrientationIsLandscape(want) && f.size.height>f.size.width)
+        f=CGRectMake(0,0,f.size.height,f.size.width);
+    ApplyGeometry(window,settings,f,want,insets);
+    return YES;
+}
 static void ConfigureSafeArea(UIViewController *window,id settings) {
-    if(AwemeOrientationPending(window)) return;
+    if(AwemeApplyPendingGeometry(window,settings)) return;
     CGRect frame;UIInterfaceOrientation orientation;UIEdgeInsets insets;
     if(FullscreenGeometry(window,&frame,&orientation,&insets)) ApplyGeometry(window,settings,frame,orientation,insets);
 }
@@ -604,7 +616,7 @@ static void UpdateScene(UIViewController *window,id baseSettings) {
             [settings setDeviceOrientation:UIDevice.currentDevice.orientation];
         }
         [settings setForeground:YES];
-        if(!AwemeOrientationPending(strongWindow))
+        if(!AwemeApplyPendingGeometry(strongWindow,settings))
             ApplyGeometry(strongWindow,settings,frame,orientation,insets);
     }];
 }
@@ -652,7 +664,7 @@ static void SceneSettings(id scene,SEL selector,void (^block)(id)) {
     ((void(*)(id,SEL,id))OriginalSceneSettings)(scene,selector,^(id settings) {
         if(block) block(settings);
         AwemeNoteRequestedOrientation(window,settings);
-        if(AwemeOrientationPending(window)) return;
+        if(AwemeApplyPendingGeometry(window,settings)) return;
         CGRect frame;UIInterfaceOrientation orientation;UIEdgeInsets insets;
         if(FullscreenGeometry(window,&frame,&orientation,&insets))
             ApplyGeometry(window,settings,frame,orientation,insets);
@@ -677,7 +689,7 @@ static void FinalSceneSettings(id remote,SEL selector,void (^block)(id,id)) {
         AwemeNoteRequestedOrientation(window,settings);
         RecordGeometry(@"native-final",window,settings);
         CGRect frame;UIInterfaceOrientation orientation;UIEdgeInsets insets;
-        if(!AwemeOrientationPending(window) &&
+        if(!AwemeApplyPendingGeometry(window,settings) &&
            FullscreenGeometry(window,&frame,&orientation,&insets))
             ApplyGeometry(window,settings,frame,orientation,insets);
         RecordGeometry(@"plugin-final",window,settings);

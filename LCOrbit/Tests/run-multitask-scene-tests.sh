@@ -11,7 +11,7 @@ parts=[]
 for signature in ['static BOOL OrbitValidFrame(', 'static BOOL PhysicalTopAvoidanceEnabled(', 'static BOOL GuestOwnsTopInset(', 'static BOOL UIKitTopInsetEnhanced(', 'static CGRect GuestViewport(', 'static CGRect FullscreenHostingFrame(', 'static UIEdgeInsets PortraitInsets(',
                   'static BOOL OrbitInsetsInViewport(', 'static UIEdgeInsets HostUIKitSafeInsets(', 'static BOOL HostedSafeArea(',
                   'static BOOL FullscreenGeometry(', 'static void ApplyGeometry(',
-                  'static BOOL IsAwemeWindow(', 'static UIInterfaceOrientation AwemeRequestedOrientation(', 'static BOOL AwemeOrientationPending(', 'static void AwemeNoteRequestedOrientation(', 'static void ConfigureSafeArea(', 'static NSString *UIKitGeometrySignature(',
+                  'static BOOL IsAwemeWindow(', 'static UIInterfaceOrientation AwemeRequestedOrientation(', 'static BOOL AwemeOrientationPending(', 'static void AwemeNoteRequestedOrientation(', 'static BOOL AwemeApplyPendingGeometry(', 'static void ConfigureSafeArea(', 'static NSString *UIKitGeometrySignature(',
                   'static void UpdateScene(', 'static void UIKitResyncIfChanged(',
                   'static void UIKitScheduleGeometryProbe(',
                   'static void SceneSettings(', 'static void FinalSceneSettings(',
